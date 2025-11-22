@@ -1,0 +1,134 @@
+//-----------------------------------------------
+//  DATABASE
+//-----------------------------------------------
+use tourism_streaming;
+
+
+//-----------------------------------------------
+// 1) RAW NEWS – dữ liệu thô từ crawler
+//-----------------------------------------------
+
+db.createCollection("raw_news");
+
+db.raw_news.createIndex({ published_at: -1 });               // truy vấn theo thời gian
+db.raw_news.createIndex({ source: 1 });                      // lọc theo nguồn
+db.raw_news.createIndex({ location: 1 });                    // lọc theo địa điểm
+db.raw_news.createIndex({ keywords: 1 });                    // tìm theo keyword
+db.raw_news.createIndex({ text: "text" });                   // full text search
+db.raw_news.createIndex({ hash_id: 1 }, { unique: true });   // chống trùng bài báo
+
+
+//-----------------------------------------------
+// 2) HOURLY STATS – thống kê theo giờ (for realtime UI)
+//    vd: 2025-11-13 17:00 có bao nhiêu bài theo location
+//-----------------------------------------------
+
+db.createCollection("hourly_stats");
+
+db.hourly_stats.createIndex({ hour: 1 });
+db.hourly_stats.createIndex({ location: 1, hour: 1 });
+db.hourly_stats.createIndex({ source: 1, hour: 1 });
+
+/*
+Document mẫu:
+{
+   hour: ISODate("2025-11-13T17:00:00Z"),
+   location: "Hà Nội",
+   total_news: 32,
+   keywords: { "du lịch": 28, "ăn uống": 12 },
+   created_at: ISODate()
+}
+*/
+
+
+//-----------------------------------------------
+// 3) DAILY LOCATION STATS – thống kê theo ngày
+//    phục vụ dashboard phân tích dài hạn
+//-----------------------------------------------
+
+db.createCollection("daily_location_stats");
+
+db.daily_location_stats.createIndex({ date: 1 });
+db.daily_location_stats.createIndex({ location: 1, date: 1 });
+
+/*
+Document mẫu:
+{
+   date: ISODate("2025-11-13"),
+   location: "Đà Nẵng",
+   total_news: 145,
+   top_keywords: [
+       { keyword: "biển", count: 55 },
+       { keyword: "du lịch", count: 48 }
+   ]
+}
+*/
+
+
+//-----------------------------------------------
+// 4) TRENDING LOCATIONS – các địa điểm hot / tăng trưởng
+//    VD: Đà Lạt tăng 300% bài trong 24h
+//-----------------------------------------------
+
+db.createCollection("trending_locations");
+
+db.trending_locations.createIndex({ date: 1 });
+db.trending_locations.createIndex({ location: 1, date: 1 });
+db.trending_locations.createIndex({ score: -1 }); // sort nhanh trending
+
+/*
+Document mẫu:
+{
+   date: ISODate("2025-11-13"),
+   location: "Đà Lạt",
+   growth_rate: 3.0,     // tăng gấp 3 lần so với ngày hôm trước
+   score: 82,            // điểm hot tổng hợp
+   reason: ["đông khách", "lễ hội"]
+}
+*/
+
+
+//-----------------------------------------------
+// 5) LOCATION GEO STATS – heatmap theo tỉnh/thành
+//    dùng để vẽ bản đồ nhiệt mức độ quan tâm
+//-----------------------------------------------
+
+db.createCollection("location_geo_stats");
+
+db.location_geo_stats.createIndex({ date: 1 });
+db.location_geo_stats.createIndex({ province_code: 1, date: 1 });
+
+/*
+Document mẫu:
+{
+   date: ISODate("2025-11-13"),
+   province_code: "48",     // mã tỉnh
+   province_name: "Đà Nẵng",
+   total_news: 134,
+   sentiment: { positive: 20, negative: 4, neutral: 110 }
+}
+*/
+
+
+//-----------------------------------------------
+// 6) KEYWORD STATS – từ khóa theo ngày/tuần
+//    phục vụ phân tích chủ đề thịnh hành
+//-----------------------------------------------
+
+db.createCollection("keyword_stats");
+
+db.keyword_stats.createIndex({ date: 1 });
+db.keyword_stats.createIndex({ keyword: 1, date: 1 });
+
+/*
+Document mẫu:
+{
+   date: ISODate("2025-11-13"),
+   keyword: "du lịch",
+   total: 244,
+   locations: [
+      { name: "Phú Quốc", count: 68 },
+      { name: "Đà Lạt", count: 44 }
+   ]
+}
+*/
